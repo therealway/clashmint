@@ -1,0 +1,35 @@
+# ClashMint · clashmint.com
+
+Clash / Mihomo 免费节点订阅（YAML）每日更新 + 本地在线工具（订阅转换 / 订阅检测 / 分流规则生成）。
+
+## 技术栈
+
+- Cloudflare Workers + Hono（边缘 SSR）
+- D1：每日快照（节点数、协议类型、地区、策略组）与订阅内容
+- KV：订阅文件热缓存
+- Cron Trigger：每天 03:15 UTC 自动采集并统计 Clash YAML 订阅
+- GitHub Actions → wrangler deploy 自动部署
+
+## 页面
+
+- `/`：今日 Clash 免费节点订阅（常青页，每日更新）
+- `/tools/`、`/tools/sub-converter/`、`/tools/sub-checker/`、`/tools/rules-generator/`
+- `/archive/`、`/archive/YYYY-MM/`
+- `/guides/` 与 5 篇 Clash 教程
+- `/sub/{YYYY-MM-DD}.yaml`、`/sub/latest.yaml`、`/sub/today.yaml`
+- `/sitemap.xml`、`/rss.xml`、`/robots.txt`
+
+## 部署
+
+```bash
+npm install
+npx wrangler d1 execute clashmint --remote --file=migrations/0001_init.sql
+npx wrangler secret put ADMIN_TOKEN
+npm run deploy
+```
+
+手动回填：`GET /api/admin/collect?token=<ADMIN_TOKEN>&backfill=30`
+
+## 数据源
+
+`https://static.v2rayshare.net/{YYYY}/{MM}/{YYYYMMDD}.yaml`（同业主老站公开订阅文件），在 `src/collect.ts` 的 `sourceUrls()` 可调整。
