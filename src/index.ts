@@ -57,53 +57,55 @@ app.get('/', async (c) => {
     { q: 'ClashMint 的 Clash 订阅每天什么时候更新？', a: '每天上午自动更新当天 YAML 订阅，订阅链接按日期生成；也可使用 /sub/latest.yaml 固定地址，始终指向最新一天的配置。' },
   ];
 
-  const hero = `<section class="hero">
-  <div class="hero-main">
-    <span class="kicker">● ${snap ? '今日已更新' : '数据同步中'} · ${esc(fmtDateTime(snap?.fetched_at || new Date().toISOString()))}</span>
+  const hero = `<section class="term-hero">
+  <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="term-title">clashmint — today</span><span class="term-time">${snap ? esc(fmtDateTime(snap.fetched_at)) : 'syncing…'}</span></div>
+  <div class="term-body">
+    <div class="term-cmd"><span class="p">$</span> ./clashmint status --date ${esc(day)} --format yaml ${snap ? '' : '--wait'}</div>
     <h1>${y}年${m}月${d}日 Clash 免费节点订阅 · 每日更新 YAML</h1>
-    <p>${snap ? `今日共整理 <strong>${snap.proxy_count}</strong> 个 Clash 节点，包含 <strong>${snap.type_count}</strong> 种协议、<strong>${snap.group_count}</strong> 个策略组，覆盖 <strong>${snap.region_count}</strong> 个地区。复制下方 YAML 订阅链接，在 Clash Verge Rev / Mihomo 中导入即可使用。` : 'Clash 免费节点订阅每天自动更新（YAML 格式），适配 Clash Verge Rev、Mihomo、OpenClash 等客户端。今日数据正在同步，稍后刷新即可。'}</p>
-  </div>
-  <div class="hero-side">
-    <h2>今日 Clash 节点</h2>
-    <div><div class="big">${snap ? snap.proxy_count : '—'}</div><div class="sub">个代理节点 · ${esc(day)}</div></div>
-    <div class="mini"><div><b>${snap ? snap.type_count : '—'}</b><span>协议类型</span></div><div><b>${snap ? snap.group_count : '—'}</b><span>策略组</span></div><div><b>${snap ? snap.region_count : '—'}</b><span>覆盖地区</span></div></div>
+    <p class="term-lead">${snap ? `今日共整理 <strong>${snap.proxy_count}</strong> 个 Clash 节点，包含 <strong>${snap.type_count}</strong> 种协议、<strong>${snap.group_count}</strong> 个策略组，覆盖 <strong>${snap.region_count}</strong> 个地区。复制下方 YAML 订阅链接，在 Clash Verge Rev / Mihomo 中导入即可使用。` : 'Clash 免费节点订阅每天自动更新（YAML 格式），适配 Clash Verge Rev、Mihomo、OpenClash 等客户端。今日数据正在同步，稍后刷新即可。'}</p>
+    <div class="term-grid">
+      <div class="term-cell"><span class="k">proxy_count</span><span class="v">${snap ? snap.proxy_count : '—'}</span><span class="u">个代理节点</span></div>
+      <div class="term-cell"><span class="k">type_count</span><span class="v">${snap ? snap.type_count : '—'}</span><span class="u">协议类型</span></div>
+      <div class="term-cell"><span class="k">group_count</span><span class="v">${snap ? snap.group_count : '—'}</span><span class="u">策略组</span></div>
+      <div class="term-cell"><span class="k">region_count</span><span class="v">${snap ? snap.region_count : '—'}</span><span class="u">覆盖地区</span></div>
+    </div>
   </div>
 </section>`;
 
   const subCard = `<section class="card" id="subscribe">
-  <h2>今日 Clash 订阅链接<span class="sub">${esc(day)} 更新 · YAML 格式</span></h2>
+  <h2>今日 Clash 订阅链接 <span class="sub">${esc(day)} · YAML</span></h2>
   <p class="lead">适用于 Clash Verge Rev、Clash Meta、Mihomo、OpenClash 等 Clash / Mihomo 内核客户端。</p>
-  <div class="sub-box">
-    <div class="info"><div class="name">Clash / Mihomo 订阅 <span class="pill">YAML</span></div><span class="url">${esc(subYaml)}</span></div>
-    <button class="btn" type="button" data-copy="${esc(subYaml)}">复制 YAML 订阅</button>
-    <a class="btn ghost" href="/sub/${day}.yaml" target="_blank" rel="noopener">查看文件</a>
+  <div class="cmd-row">
+    <div class="cmd-meta"><span class="badge">YAML</span><span class="cmd-label">Clash / Mihomo 订阅</span></div>
+    <div class="cmd-actions"><button class="btn" type="button" data-copy="${esc(subYaml)}">复制 YAML 订阅</button><a class="btn ghost" href="/sub/${day}.yaml" target="_blank" rel="noopener">查看文件</a></div>
+    <div class="cmd-code"><span class="p">$</span><code>${esc(subYaml)}</code></div>
   </div>
   <p class="hint">固定地址：<code>/sub/latest.yaml</code> 始终指向当天最新配置。不会导入？看 <a href="/guides/clash-subscription-guide/">Clash Verge Rev 导入教程</a>；只有 TXT 订阅？用 <a href="/tools/sub-converter/">TXT 转 Clash 工具</a> 本地转换。</p>
 </section>`;
 
   const statsGrid = snap ? `<div class="grid2">
-  <section class="card"><h2>协议类型分布<span class="sub">共 ${snap.proxy_count} 个节点</span></h2><p class="lead">今日 Clash 配置中各协议节点数量，新协议通常抗封锁能力更好。</p>${bars(Object.entries(snap.types).map(([k, v]) => [typeName(k), v] as [string, number]), 8)}</section>
-  <section class="card"><h2>地区分布<span class="sub">Top 8 地区</span></h2><p class="lead">按节点名称中的国家/地区标识统计，选择节点时可作参考。</p>${bars(Object.entries(snap.regions), 8)}</section>
+  <section class="card"><h2>协议类型分布 <span class="sub">${snap.proxy_count} nodes</span></h2><p class="lead">今日 Clash 配置中各协议节点数量，新协议通常抗封锁能力更好。</p>${bars(Object.entries(snap.types).map(([k, v]) => [typeName(k), v] as [string, number]), 8)}</section>
+  <section class="card"><h2>地区分布 <span class="sub">top 8 regions</span></h2><p class="lead">按节点名称中的国家/地区标识统计，选择节点时可作参考。</p>${bars(Object.entries(snap.regions), 8)}</section>
 </div>` : '';
 
-  const groupCard = snap && snap.groups.length ? `<section class="card"><h2>策略组（proxy-groups）</h2><p class="lead">今日配置内置的策略组名称，导入后在客户端「代理」页面可直接选择。</p><div class="tags">${snap.groups.slice(0, 16).map((g) => `<span class="chip">${esc(g)}</span>`).join('')}</div></section>` : '';
+  const groupCard = snap && snap.groups.length ? `<section class="card"><h2>策略组 <span class="sub">proxy-groups</span></h2><p class="lead">今日配置内置的策略组名称，导入后在客户端「代理」页面可直接选择。</p><div class="tags">${snap.groups.slice(0, 16).map((g) => `<span class="chip">${esc(g)}</span>`).join('')}</div></section>` : '';
 
   const toolsCard = `<section class="card">
-  <h2>ClashMint 在线工具<span class="sub">全部本地运行 · 不上传数据</span></h2>
+  <h2>ClashMint 在线工具 <span class="sub">local only · 不上传数据</span></h2>
   <p class="lead">除了每日订阅，这些工具可以帮你检查订阅、转换格式和定制规则。</p>
-  <div class="steps">${TOOLS.map((t) => `<a class="step" href="/tools/${t.slug}/" style="color:inherit;text-decoration:none"><b>${esc(t.name)}</b><p>${esc(t.summary.slice(0, 52))}…</p></a>`).join('')}</div>
+  <div class="tool-list">${TOOLS.map((t) => `<a class="tool-row" href="/tools/${t.slug}/"><span class="tool-arrow" aria-hidden="true">→</span><span class="tool-name">${esc(t.name)}</span><span class="tool-desc">${esc(t.summary)}</span></a>`).join('')}</div>
 </section>`;
 
   const trendRows = [snap, ...last6].filter(Boolean).map((x: any) => `<tr><td><a href="/archive/${x.day.slice(0, 7)}/">${esc(x.day)}</a></td><td>${x.proxy_count}</td><td>${x.type_count}</td><td>${x.group_count}</td><td><a href="/sub/${x.day}.yaml">YAML</a></td></tr>`).join('');
-  const trend = `<section class="card"><h2>近 7 天 Clash 节点趋势</h2><p class="lead">每日代理数量、协议类型与策略组变化，完整历史见 <a href="/archive/">历史归档</a>。</p><div class="table-wrap"><table><thead><tr><th>日期</th><th>节点数</th><th>协议数</th><th>策略组</th><th>订阅</th></tr></thead><tbody>${trendRows || '<tr><td colspan="5" class="empty">暂无数据</td></tr>'}</tbody></table></div></section>`;
+  const trend = `<section class="card"><h2>近 7 天 Clash 节点趋势 <span class="sub">last 7 days</span></h2><p class="lead">每日代理数量、协议类型与策略组变化，完整历史见 <a href="/archive/">历史归档</a>。</p><div class="table-wrap"><table><thead><tr><th>date</th><th>proxies</th><th>types</th><th>groups</th><th>file</th></tr></thead><tbody>${trendRows || '<tr><td colspan="5" class="empty">暂无数据</td></tr>'}</tbody></table></div></section>`;
 
-  const steps = `<section class="card"><h2>三步用上今天的 Clash 节点</h2><p class="lead">第一次使用建议先看 <a href="/guides/clash-subscription-guide/">Clash Verge Rev 导入教程</a>。</p><div class="steps">
-    <div class="step"><b><i>1</i>安装 Clash 客户端</b><p>Windows / macOS / Linux 推荐 Clash Verge Rev（Mihomo 内核），路由器可用 OpenClash。</p></div>
-    <div class="step"><b><i>2</i>导入 YAML 订阅</b><p>复制上方 YAML 订阅链接，在客户端「订阅 / Profiles」中粘贴并导入。</p></div>
-    <div class="step"><b><i>3</i>选节点开代理</b><p>测速后选择低延迟节点或使用 AUTO 组，打开系统代理 / TUN 模式即可。</p></div>
+  const steps = `<section class="card"><h2>三步用上今天的 Clash 节点 <span class="sub">quickstart</span></h2><p class="lead">第一次使用建议先看 <a href="/guides/clash-subscription-guide/">Clash Verge Rev 导入教程</a>。</p><div class="steps">
+    <div class="step"><b><i>01</i>安装 Clash 客户端</b><p>Windows / macOS / Linux 推荐 Clash Verge Rev（Mihomo 内核），路由器可用 OpenClash。</p></div>
+    <div class="step"><b><i>02</i>导入 YAML 订阅</b><p>复制上方 YAML 订阅链接，在客户端「订阅 / Profiles」中粘贴并导入。</p></div>
+    <div class="step"><b><i>03</i>选节点开代理</b><p>测速后选择低延迟节点或使用 AUTO 组，打开系统代理 / TUN 模式即可。</p></div>
   </div></section>`;
 
-  const faq = `<section class="card"><h2>常见问题</h2>${faqBlock(homeFaq)}</section>`;
+  const faq = `<section class="card"><h2>常见问题 <span class="sub">faq</span></h2>${faqBlock(homeFaq)}</section>`;
   const notice = `<div class="notice">提示：ClashMint 每天更新 Clash YAML 订阅，免费节点来自公开分享，可能随时失效。请勿在代理环境下登录网银等重要账户；详见 <a href="/about/">关于我们</a>。</div>`;
 
   const body = `${hero}${subCard}${statsGrid}${groupCard}${toolsCard}${trend}${steps}${faq}${notice}`;
@@ -229,7 +231,7 @@ for (const key of Object.keys(STATIC_PAGES)) {
     const env = c.env, s = site(env), url = `${s}/${key}/`;
     const body = `<article class="article"><nav class="crumbs"><a href="/">首页</a><span>/</span>${esc(p.h1)}</nav><h1>${esc(p.h1)}</h1>${p.html}</article>`;
     return html(c, layout({
-      title: p.title, description: p.description, canonical: url, siteUrl: s, brand: env.BRAND, gaId: env.GA_ID,
+      title: p.title, description: p.description, canonical: url, siteUrl: s, brand: env.BRAND, gaId: env.GA_ID, active: key,
       jsonLd: [breadcrumbLd([{ name: '首页', url: `${s}/` }, { name: p.h1, url }]), { '@context': 'https://schema.org', '@type': key === 'about' ? 'AboutPage' : key === 'contact' ? 'ContactPage' : 'WebPage', name: p.h1, description: p.description, url, inLanguage: 'zh-CN' }],
       body,
     }));
@@ -266,7 +268,7 @@ app.get('/rss.xml', (c) => {
   return c.body(`<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>${esc(env.BRAND)} - Clash 免费节点订阅与教程</title><link>${s}/</link><description>${esc(env.SITE_DESC)}</description><language>zh-CN</language>\n${items}\n</channel></rss>`, 200, { 'Content-Type': 'application/rss+xml; charset=utf-8', 'Cache-Control': 'public, max-age=600' });
 });
 app.get('/favicon.svg', (c) => {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f9d76"/><stop offset="1" stop-color="#0ea5a4"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#g)"/><path d="M43 21a15 15 0 1 0 2 20" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><circle cx="43" cy="21" r="5" fill="#fff"/><circle cx="45" cy="41" r="5" fill="#fff"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="6" fill="#090d0b"/><rect x="4" y="4" width="56" height="56" rx="4" fill="none" stroke="#2b3d34" stroke-width="2"/><path d="M18 22l11 10-11 10" fill="none" stroke="#4ade9a" stroke-width="5" stroke-linecap="square"/><path d="M34 42h14" stroke="#4ade9a" stroke-width="5"/></svg>`;
   return c.body(svg, 200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' });
 });
 
