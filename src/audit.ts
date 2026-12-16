@@ -19,7 +19,8 @@ export interface AuditResult {
 /** Home page TDK is generated from the daily snapshot, so it updates automatically every day. */
 export function buildHomeTdk(env: Env, day: string, snap: ClashSnapshot | null): HomeTdk {
   const y = day.slice(0, 4), m = Number(day.slice(5, 7)), d = Number(day.slice(8, 10));
-  const title = `${y}年${m}月${d}日 Clash 免费节点订阅｜Clash/Mihomo YAML 每日更新 - ${env.BRAND}`;
+  // 首页 title 保持稳定（核心关键词 + 品牌，不含每日日期）；日期放在 H1 与 description 中，随当天数据更新。
+  const title = `Clash 免费节点订阅｜Clash / Mihomo YAML 每日更新 - ${env.BRAND}`;
   const description = snap
     ? `${y}年${m}月${d}日 Clash 免费节点订阅已更新：共 ${snap.proxy_count} 个节点，${snap.type_count} 种协议、${snap.group_count} 个策略组，覆盖 ${snap.region_count} 个地区，提供 Clash / Mihomo YAML 订阅链接，每天更新。`
     : env.SITE_DESC;
@@ -94,8 +95,8 @@ export async function auditLatest(env: Env, opts: { day?: string } = {}): Promis
   }
 
   const dateLabel = `${Number(dataDay.slice(5, 7))}月${Number(dataDay.slice(8, 10))}日`;
-  const titleOk = tdk.title.length >= 12 && tdk.title.length <= 75 && tdk.title.includes(dateLabel) && tdk.title.includes('Clash');
-  add('tdk_title', titleOk ? 'ok' : 'warn', 'TDK · 标题', `${tdk.title}（${tdk.title.length} 字）`);
+  const titleOk = tdk.title.length >= 12 && tdk.title.length <= 75 && !/\d{4}年\d{1,2}月\d{1,2}日/.test(tdk.title) && ['Clash', 'Mihomo', 'YAML', '免费节点'].every((k) => tdk.title.includes(k));
+  add('tdk_title', titleOk ? 'ok' : 'warn', 'TDK · 标题（稳定）', `${tdk.title}（${tdk.title.length} 字，不含每日日期）`);
   const descOk = tdk.description.length >= 20 && tdk.description.length <= 180 && tdk.description.includes(String(snap.proxy_count)) && tdk.description.includes(dateLabel);
   add('tdk_description', descOk ? 'ok' : 'warn', 'TDK · 描述', `${tdk.description}（${tdk.description.length} 字）`);
   const allText = `${tdk.title} ${tdk.description}`;
