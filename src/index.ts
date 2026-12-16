@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { Env, Guide } from './types';
 import { collectDays, getSnapshot, listSnapshots, getSubscription, shanghaiDay } from './collect';
 import { esc, fmtDateTime, layout, faqBlock } from './render';
+import { buildHomeTdk, auditLatest } from './audit';
 import { orgLd, websiteLd, breadcrumbLd, faqLd, articleLd, collectionPageLd, webAppLd } from './seo';
 import { GUIDES, GUIDE_BY_SLUG, STATIC_PAGES } from './guides';
 import { TOOLS, TOOL_BY_SLUG } from './content';
@@ -109,12 +110,9 @@ app.get('/', async (c) => {
   const notice = `<div class="notice">提示：ClashMint 每天更新 Clash YAML 订阅，免费节点来自公开分享，可能随时失效。请勿在代理环境下登录网银等重要账户；详见 <a href="/about/">关于我们</a>。</div>`;
 
   const body = `${hero}${subCard}${statsGrid}${groupCard}${toolsCard}${trend}${steps}${faq}${notice}`;
-  const title = `${y}年${m}月${d}日 Clash 免费节点订阅｜Clash/Mihomo YAML 每日更新 - ${env.BRAND}`;
-  const description = snap
-    ? `${y}年${m}月${d}日 Clash 免费节点订阅已更新：共 ${snap.proxy_count} 个节点，${snap.type_count} 种协议、${snap.group_count} 个策略组，覆盖 ${snap.region_count} 个地区，提供 Clash / Mihomo YAML 订阅链接，每天更新。`
-    : env.SITE_DESC;
+  const tdk = buildHomeTdk(env, day, snap);
   const page = layout({
-    title, description, canonical: `${s}/`, siteUrl: s, brand: env.BRAND, gaId: env.GA_ID, active: 'home',
+    title: tdk.title, description: tdk.description, canonical: `${s}/`, siteUrl: s, brand: env.BRAND, gaId: env.GA_ID, active: 'home',
     jsonLd: [websiteLd(env), orgLd(env), faqLd(homeFaq), breadcrumbLd([{ name: '首页', url: `${s}/` }])],
     body,
   });
@@ -293,6 +291,22 @@ app.all('/api/admin/collect', async (c) => {
   else if (backfill > 0) opts.backfill = Math.min(120, Math.floor(backfill));
   try { return c.json({ ok: true, ...(await collectDays(env, opts)) }); } catch (e: any) { return c.json({ ok: false, error: String(e?.message || e) }, 500); }
 });
+app.all('/api/admin/audit', async (c) => {
+  const env = c.env;
+  const token = c.req.query('token') || c.req.header('x-admin-token') || '';
+  if (!env.ADMIN_TOKEN || token !== env.ADMIN_TOKEN) return c.json({ ok: false, error: 'unauthorized' }, 401);
+  try {
+    if (c.req.query('history') === '1') {
+      const res = await env.DB.prepare('SELECT day, checked_at, status, details FROM audits ORDER BY day DESC LIMIT 30').all<any>();
+      const history = (res.results || []).map((r: any) => ({ day: r.day, checked_at: r.checked_at, status: r.status, ...JSON.parse(r.details || '{}') }));
+      return c.json({ ok: true, history });
+    }
+    const audit = await auditLatest(env, { day: c.req.query('day') || undefined });
+    return c.json({ ok: true, audit });
+  } catch (e: any) {
+    return c.json({ ok: false, error: String(e?.message || e) }, 500);
+  }
+});
 
 app.notFound((c) => {
   const env = c.env, s = site(env);
@@ -303,5 +317,10 @@ app.onError(() => new Response('服务暂时不可用，请稍后再试。', { s
 
 export default {
   fetch: (req: Request, env: Env, ctx: ExecutionContext) => app.fetch(req, env, ctx),
-  scheduled: async (_e: ScheduledEvent, env: Env, ctx: ExecutionContext) => { ctx.waitUntil(collectDays(env).catch(() => undefined)); },
+  scheduled: async (_e: ScheduledEvent, env: Env, ctx: ExecutionContext) => {
+    ctx.waitUntil((async () => {
+      try { await collectDays(env); } catch { /* collect error */ }
+      try { await auditLatest(env); } catch { /* audit error */ }
+    })());
+  },
 };
