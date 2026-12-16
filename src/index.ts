@@ -112,7 +112,7 @@ app.get('/', async (c) => {
     ? `${y}年${m}月${d}日 Clash 免费节点订阅已更新：共 ${snap.proxy_count} 个节点，${snap.type_count} 种协议、${snap.group_count} 个策略组，覆盖 ${snap.region_count} 个地区，提供 Clash / Mihomo YAML 订阅链接，每天更新。`
     : env.SITE_DESC;
   const page = layout({
-    title, description, canonical: `${s}/`, siteUrl: s, brand: env.BRAND, active: 'home',
+    title, description, canonical: `${s}/`, siteUrl: s, brand: env.BRAND, gaId: env.GA_ID, active: 'home',
     jsonLd: [websiteLd(env), orgLd(env), faqLd(homeFaq), breadcrumbLd([{ name: '首页', url: `${s}/` }])],
     body,
   });
@@ -127,7 +127,7 @@ app.get('/tools/', (c) => {
   const page = layout({
     title: `Clash 在线工具：订阅转换 / 订阅检测 / 分流规则生成 - ${env.BRAND}`,
     description: 'ClashMint 免费在线工具合集：TXT 转 Clash 订阅转换、订阅节点检测、分流规则生成，全部在浏览器本地运行，不上传数据。',
-    canonical: `${s}/tools/`, siteUrl: s, brand: env.BRAND, active: 'tools',
+    canonical: `${s}/tools/`, siteUrl: s, brand: env.BRAND, gaId: env.GA_ID, active: 'tools',
     jsonLd: [breadcrumbLd([{ name: '首页', url: `${s}/` }, { name: '在线工具', url: `${s}/tools/` }]), collectionPageLd('Clash 在线工具', '订阅转换、订阅检测与分流规则生成', `${s}/tools/`, TOOLS.map((t) => ({ name: t.name, url: `${s}/tools/${t.slug}/` })))],
     body,
   });
@@ -143,7 +143,7 @@ app.get('/tools/:slug/', (c) => {
   <h1>${esc(t.h1)}</h1><p class="meta" style="color:var(--muted);font-size:14.5px">${esc(t.summary)}</p>
   <section class="card">${t.body}</section></article>`;
   const page = layout({
-    title: t.title, description: t.description, canonical: url, siteUrl: s, brand: env.BRAND, active: 'tools', ogType: 'website',
+    title: t.title, description: t.description, canonical: url, siteUrl: s, brand: env.BRAND, gaId: env.GA_ID, active: 'tools', ogType: 'website',
     jsonLd: [webAppLd(t, env), breadcrumbLd([{ name: '首页', url: `${s}/` }, { name: '在线工具', url: `${s}/tools/` }, { name: t.name, url }])],
     body: `${body}<script>${t.script}</script>`,
   });
@@ -156,7 +156,7 @@ app.get('/archive/', async (c) => {
   const res = await env.DB.prepare(`SELECT substr(day,1,7) AS ym, COUNT(*) AS days, MAX(day) AS last_day, SUM(proxy_count) AS total FROM snapshots GROUP BY ym ORDER BY ym DESC LIMIT 36`).all<any>();
   const rows = (res.results || []).map((mo: any) => `<div class="month-row"><div><a class="m" href="/archive/${mo.ym}/">${esc(mo.ym.replace('-', ' 年 '))} 月</a> <span class="d">· 收录 ${mo.days} 天 · 累计 ${mo.total} 个 Clash 节点</span></div><div class="tags"><span class="chip">最新 ${esc(mo.last_day)}</span><a class="btn ghost sm" href="/archive/${mo.ym}/">查看月度归档</a></div></div>`).join('');
   const body = `<div class="page-head"><nav class="crumbs"><a href="/">首页</a><span>/</span>历史归档</nav><h1>Clash 免费节点历史归档</h1><p>按月份查看每天 Clash 节点数量、协议类型与策略组，并下载对应日期的 YAML 订阅文件。</p></div><section class="card">${rows || '<div class="empty">归档数据准备中，请稍后访问。</div>'}</section>`;
-  const page = layout({ title: `Clash 免费节点历史归档 - ${env.BRAND}`, description: 'ClashMint 每日 Clash 免费节点订阅的历史归档：按月份查看每天的代理数量、协议类型与地区分布，下载 YAML 订阅文件。', canonical: `${s}/archive/`, siteUrl: s, brand: env.BRAND, active: 'archive', jsonLd: [breadcrumbLd([{ name: '首页', url: `${s}/` }, { name: '历史归档', url: `${s}/archive/` }])], body });
+  const page = layout({ title: `Clash 免费节点历史归档 - ${env.BRAND}`, description: 'ClashMint 每日 Clash 免费节点订阅的历史归档：按月份查看每天的代理数量、协议类型与地区分布，下载 YAML 订阅文件。', canonical: `${s}/archive/`, siteUrl: s, brand: env.BRAND, gaId: env.GA_ID, active: 'archive', jsonLd: [breadcrumbLd([{ name: '首页', url: `${s}/` }, { name: '历史归档', url: `${s}/archive/` }])], body });
   return html(c, page);
 });
 
@@ -172,7 +172,7 @@ app.get('/archive/:ym/', async (c) => {
   }).join('');
   if (!rows) return c.notFound();
   const body = `<div class="page-head"><nav class="crumbs"><a href="/">首页</a><span>/</span><a href="/archive/">历史归档</a><span>/</span>${esc(ym)}</nav><h1>${esc(ym)} Clash 免费节点订阅归档</h1><p>以下为 ${esc(ym)} 每天更新的 Clash 节点记录与 YAML 订阅文件。</p></div><section class="card"><div class="table-wrap"><table><thead><tr><th>日期</th><th>节点数</th><th>主要协议</th><th>主要地区</th><th>订阅</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
-  const page = layout({ title: `${ym} Clash 免费节点归档 - ${env.BRAND}`, description: `${ym} ClashMint 每日 Clash 免费节点订阅归档：查看每天代理节点数量、协议类型与地区分布，下载当天 Clash YAML 订阅。`, canonical: `${s}/archive/${ym}/`, siteUrl: s, brand: env.BRAND, active: 'archive', jsonLd: [breadcrumbLd([{ name: '首页', url: `${s}/` }, { name: '历史归档', url: `${s}/archive/` }, { name: ym, url: `${s}/archive/${ym}/` }])], body });
+  const page = layout({ title: `${ym} Clash 免费节点归档 - ${env.BRAND}`, description: `${ym} ClashMint 每日 Clash 免费节点订阅归档：查看每天代理节点数量、协议类型与地区分布，下载当天 Clash YAML 订阅。`, canonical: `${s}/archive/${ym}/`, siteUrl: s, brand: env.BRAND, gaId: env.GA_ID, active: 'archive', jsonLd: [breadcrumbLd([{ name: '首页', url: `${s}/` }, { name: '历史归档', url: `${s}/archive/` }, { name: ym, url: `${s}/archive/${ym}/` }])], body });
   return html(c, page);
 });
 
@@ -207,7 +207,7 @@ app.get('/guides/', (c) => {
   const env = c.env, s = site(env);
   const list = [...GUIDES].sort((a, b) => (a.published < b.published ? 1 : -1));
   const body = `<div class="page-head"><nav class="crumbs"><a href="/">首页</a><span>/</span>Clash 教程</nav><h1>Clash 使用教程与排错指南</h1><p>从 Clash Verge Rev 导入订阅，到分流规则写法、节点超时排查与配置文件解读。</p></div><div class="guide-grid">${list.map(guideCard).join('')}</div>`;
-  const page = layout({ title: `Clash 使用教程与排错指南 - ${env.BRAND}`, description: 'Clash 教程合集：Clash Verge Rev 导入 YAML 订阅、节点全部超时排查、分流规则写法、yaml 配置文件结构、Mihomo 与 Clash 的区别。', canonical: `${s}/guides/`, siteUrl: s, brand: env.BRAND, active: 'guides', jsonLd: [breadcrumbLd([{ name: '首页', url: `${s}/` }, { name: 'Clash 教程', url: `${s}/guides/` }]), collectionPageLd('Clash 使用教程', 'Clash 订阅导入与排错教程合集', `${s}/guides/`, list.map((g) => ({ name: g.title, url: `${s}/guides/${g.slug}/` })))], body });
+  const page = layout({ title: `Clash 使用教程与排错指南 - ${env.BRAND}`, description: 'Clash 教程合集：Clash Verge Rev 导入 YAML 订阅、节点全部超时排查、分流规则写法、yaml 配置文件结构、Mihomo 与 Clash 的区别。', canonical: `${s}/guides/`, siteUrl: s, brand: env.BRAND, gaId: env.GA_ID, active: 'guides', jsonLd: [breadcrumbLd([{ name: '首页', url: `${s}/` }, { name: 'Clash 教程', url: `${s}/guides/` }]), collectionPageLd('Clash 使用教程', 'Clash 订阅导入与排错教程合集', `${s}/guides/`, list.map((g) => ({ name: g.title, url: `${s}/guides/${g.slug}/` })))], body });
   return html(c, page);
 });
 app.get('/guides/:slug/', (c) => {
@@ -219,7 +219,7 @@ app.get('/guides/:slug/', (c) => {
   const body = `<article class="article"><nav class="crumbs"><a href="/">首页</a><span>/</span><a href="/guides/">Clash 教程</a><span>/</span>${esc(g.tag)}</nav><h1>${esc(g.h1)}</h1><div class="meta"><span>${esc(env.BRAND)}编辑部</span><span>更新于 ${esc(g.modified)}</span><span>约 ${g.readingMinutes} 分钟读完</span></div>${g.html}${g.faq ? `<h2>常见问题</h2>${faqBlock(g.faq)}` : ''}<section class="card" style="margin-top:26px"><h2>获取今日 Clash 订阅</h2><p class="lead">回到首页复制今天的 Clash / Mihomo YAML 订阅链接，每天自动更新。</p><a class="btn" href="/">查看今日 Clash 免费节点</a></section><h2>相关阅读</h2><div class="guide-grid">${related.map(guideCard).join('')}</div></article>`;
   const lds: object[] = [articleLd(g, env), breadcrumbLd([{ name: '首页', url: `${s}/` }, { name: 'Clash 教程', url: `${s}/guides/` }, { name: g.title, url: canonical }])];
   if (g.faq) lds.push(faqLd(g.faq));
-  return html(c, layout({ title: `${g.title} - ${env.BRAND}`, description: g.description, canonical, siteUrl: s, brand: env.BRAND, active: 'guides', ogType: 'article', jsonLd: lds, body }));
+  return html(c, layout({ title: `${g.title} - ${env.BRAND}`, description: g.description, canonical, siteUrl: s, brand: env.BRAND, gaId: env.GA_ID, active: 'guides', ogType: 'article', jsonLd: lds, body }));
 });
 
 /* ----------------------------- Static pages ----------------------------- */
@@ -229,7 +229,7 @@ for (const key of Object.keys(STATIC_PAGES)) {
     const env = c.env, s = site(env), url = `${s}/${key}/`;
     const body = `<article class="article"><nav class="crumbs"><a href="/">首页</a><span>/</span>${esc(p.h1)}</nav><h1>${esc(p.h1)}</h1>${p.html}</article>`;
     return html(c, layout({
-      title: p.title, description: p.description, canonical: url, siteUrl: s, brand: env.BRAND,
+      title: p.title, description: p.description, canonical: url, siteUrl: s, brand: env.BRAND, gaId: env.GA_ID,
       jsonLd: [breadcrumbLd([{ name: '首页', url: `${s}/` }, { name: p.h1, url }]), { '@context': 'https://schema.org', '@type': key === 'about' ? 'AboutPage' : key === 'contact' ? 'ContactPage' : 'WebPage', name: p.h1, description: p.description, url, inLanguage: 'zh-CN' }],
       body,
     }));
@@ -295,7 +295,7 @@ app.all('/api/admin/collect', async (c) => {
 app.notFound((c) => {
   const env = c.env, s = site(env);
   const body = `<div class="page-head" style="text-align:center;padding:40px 0 10px"><h1>404 · 页面不存在</h1><p>你访问的页面可能已被移除，或者链接输入有误。</p></div><section class="card" style="text-align:center"><p class="lead">回到首页查看今日 Clash 免费节点订阅，或者试试在线工具。</p><a class="btn" href="/">查看今日 Clash 节点</a> <a class="btn ghost" href="/tools/">在线工具</a></section>`;
-  return html(c, layout({ title: `页面不存在 - ${env.BRAND}`, description: '页面不存在', canonical: `${s}/404/`, siteUrl: s, brand: env.BRAND, noindex: true, body }), 404, 'no-store');
+  return html(c, layout({ title: `页面不存在 - ${env.BRAND}`, description: '页面不存在', canonical: `${s}/404/`, siteUrl: s, brand: env.BRAND, gaId: env.GA_ID, noindex: true, body }), 404, 'no-store');
 });
 app.onError(() => new Response('服务暂时不可用，请稍后再试。', { status: 500 }));
 
