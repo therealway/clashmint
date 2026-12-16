@@ -126,7 +126,7 @@ run&&run.addEventListener('click',function(){var nodes=parseNodes(inp.value);if(
     script: `(function(){var $=function(id){return document.getElementById(id)};var out=$('rg-out'),msg=$('rg-msg');
 function gen(){var g=($('rg-group').value||'PROXY').trim().replace(/[^A-Za-z0-9_\\-]/g,'')||'PROXY';var L=['rules:'];
  if($('rg-ads').checked){L.push('  - GEOSITE,category-ads-all,REJECT')}
- if($('rg-ai').checked){L.push('  - GEOSITE,openai,PROXY','  - GEOSITE,anthropic,PROXY','  - GEOSITE,google-gemini,PROXY')}
+ if($('rg-ai').checked){L.push('  - GEOSITE,openai,'+g,'  - GEOSITE,anthropic,'+g,'  - GEOSITE,google-gemini,'+g)}
  if($('rg-tg').checked){L.push('  - GEOIP,telegram,'+g+',no-resolve')}
  if($('rg-lan').checked){L.push('  - GEOIP,LAN,DIRECT,no-resolve','  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve','  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve','  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve','  - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve')}
  if($('rg-cn').checked){L.push('  - GEOSITE,cn,DIRECT')}
