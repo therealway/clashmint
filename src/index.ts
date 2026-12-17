@@ -3,6 +3,7 @@ import type { Env, Guide } from './types';
 import { collectDays, getSnapshot, listSnapshots, getSubscription, shanghaiDay } from './collect';
 import { esc, fmtDateTime, layout, faqBlock } from './render';
 import { buildHomeTdk, auditLatest } from './audit';
+import { runSeoReview, getDescriptionOverride, getHotPaths, rankByHot } from './seo-insights';
 import { orgLd, websiteLd, breadcrumbLd, faqLd, articleLd, collectionPageLd, webAppLd } from './seo';
 import { GUIDES, GUIDE_BY_SLUG, STATIC_PAGES } from './guides';
 import { TOOLS, TOOL_BY_SLUG } from './content';
@@ -120,10 +121,12 @@ app.get('/', async (c) => {
 });
 
 /* ------------------------------- Tools ------------------------------- */
-app.get('/tools/', (c) => {
+app.get('/tools/', async (c) => {
   const env = c.env, s = site(env);
+  const hotPaths = await getHotPaths(env);
+  const tools = rankByHot(TOOLS, hotPaths, (t) => `/tools/${t.slug}/`);
   const body = `<div class="page-head"><nav class="crumbs"><a href="/">首页</a><span>/</span>在线工具</nav><h1>Clash 在线工具</h1><p>三个纯浏览器本地运行的小工具：订阅转换、订阅检测、分流规则生成，不上传任何数据。</p></div>
-  <div class="guide-grid">${TOOLS.map((t) => `<a class="guide-card" href="/tools/${t.slug}/"><span class="tag">本地运行</span><h2>${esc(t.title)}</h2><p>${esc(t.summary)}</p></a>`).join('')}</div>`;
+  <div class="guide-grid">${tools.map((t) => `<a class="guide-card" href="/tools/${t.slug}/"><span class="tag">本地运行</span><h2>${esc(t.title)}</h2><p>${esc(t.summary)}</p></a>`).join('')}</div>`;
   const page = layout({
     title: `Clash 在线工具：订阅转换 / 订阅检测 / 分流规则生成 - ${env.BRAND}`,
     description: 'ClashMint 免费在线工具合集：TXT 转 Clash 订阅转换、订阅节点检测、分流规则生成，全部在浏览器本地运行，不上传数据。',
@@ -134,16 +137,17 @@ app.get('/tools/', (c) => {
   return html(c, page);
 });
 
-app.get('/tools/:slug/', (c) => {
+app.get('/tools/:slug/', async (c) => {
   const env = c.env, s = site(env);
   const t = TOOL_BY_SLUG.get(c.req.param('slug').replace(/\/+$/, ''));
   if (!t) return c.notFound();
   const url = `${s}/tools/${t.slug}/`;
+  const descOverride = await getDescriptionOverride(env, `/tools/${t.slug}/`);
   const body = `<article class="article"><nav class="crumbs"><a href="/">首页</a><span>/</span><a href="/tools/">在线工具</a><span>/</span>${esc(t.name)}</nav>
   <h1>${esc(t.h1)}</h1><p class="meta" style="color:var(--muted);font-size:14.5px">${esc(t.summary)}</p>
   <section class="card">${t.body}</section></article>`;
   const page = layout({
-    title: t.title, description: t.description, canonical: url, siteUrl: s, brand: env.BRAND, gaId: env.GA_ID, active: 'tools', ogType: 'website',
+    title: t.title, description: descOverride || t.description, canonical: url, siteUrl: s, brand: env.BRAND, gaId: env.GA_ID, active: 'tools', ogType: 'website',
     jsonLd: [webAppLd(t, env), breadcrumbLd([{ name: '首页', url: `${s}/` }, { name: '在线工具', url: `${s}/tools/` }, { name: t.name, url }])],
     body: `${body}<script>${t.script}</script>`,
   });
@@ -203,23 +207,26 @@ app.get('/sub/:file', async (c) => {
 function guideCard(g: Guide): string {
   return `<a class="guide-card" href="/guides/${g.slug}/"><span class="tag">${esc(g.tag)}</span><h2>${esc(g.title)}</h2><p>${esc(g.description)}</p></a>`;
 }
-app.get('/guides/', (c) => {
+app.get('/guides/', async (c) => {
   const env = c.env, s = site(env);
-  const list = [...GUIDES].sort((a, b) => (a.published < b.published ? 1 : -1));
+  const hotPaths = await getHotPaths(env);
+  const list = rankByHot([...GUIDES].sort((a, b) => (a.published < b.published ? 1 : -1)), hotPaths, (g) => `/guides/${g.slug}/`);
   const body = `<div class="page-head"><nav class="crumbs"><a href="/">首页</a><span>/</span>Clash 教程</nav><h1>Clash 使用教程与排错指南</h1><p>从 Clash Verge Rev 导入订阅，到分流规则写法、节点超时排查与配置文件解读。</p></div><div class="guide-grid">${list.map(guideCard).join('')}</div>`;
   const page = layout({ title: `Clash 使用教程与排错指南 - ${env.BRAND}`, description: 'Clash 教程合集：Clash Verge Rev 导入 YAML 订阅、节点全部超时排查、分流规则写法、yaml 配置文件结构、Mihomo 与 Clash 的区别。', canonical: `${s}/guides/`, siteUrl: s, brand: env.BRAND, gaId: env.GA_ID, active: 'guides', jsonLd: [breadcrumbLd([{ name: '首页', url: `${s}/` }, { name: 'Clash 教程', url: `${s}/guides/` }]), collectionPageLd('Clash 使用教程', 'Clash 订阅导入与排错教程合集', `${s}/guides/`, list.map((g) => ({ name: g.title, url: `${s}/guides/${g.slug}/` })))], body });
   return html(c, page);
 });
-app.get('/guides/:slug/', (c) => {
+app.get('/guides/:slug/', async (c) => {
   const env = c.env, s = site(env);
   const g = GUIDE_BY_SLUG.get(c.req.param('slug').replace(/\/+$/, ''));
   if (!g) return c.notFound();
-  const related = GUIDES.filter((x) => x.slug !== g.slug).slice(0, 2);
+  const hotPaths = await getHotPaths(env);
+  const related = rankByHot(GUIDES.filter((x) => x.slug !== g.slug), hotPaths, (x) => `/guides/${x.slug}/`).slice(0, 2);
   const canonical = `${s}/guides/${g.slug}/`;
+  const descOverride = await getDescriptionOverride(env, `/guides/${g.slug}/`);
   const body = `<article class="article"><nav class="crumbs"><a href="/">首页</a><span>/</span><a href="/guides/">Clash 教程</a><span>/</span>${esc(g.tag)}</nav><h1>${esc(g.h1)}</h1><div class="meta"><span>${esc(env.BRAND)}编辑部</span><span>更新于 ${esc(g.modified)}</span><span>约 ${g.readingMinutes} 分钟读完</span></div>${g.html}${g.faq ? `<h2>常见问题</h2>${faqBlock(g.faq)}` : ''}<section class="card" style="margin-top:26px"><h2>获取今日 Clash 订阅</h2><p class="lead">回到首页复制今天的 Clash / Mihomo YAML 订阅链接，每天自动更新。</p><a class="btn" href="/">查看今日 Clash 免费节点</a></section><h2>相关阅读</h2><div class="guide-grid">${related.map(guideCard).join('')}</div></article>`;
   const lds: object[] = [articleLd(g, env), breadcrumbLd([{ name: '首页', url: `${s}/` }, { name: 'Clash 教程', url: `${s}/guides/` }, { name: g.title, url: canonical }])];
   if (g.faq) lds.push(faqLd(g.faq));
-  return html(c, layout({ title: `${g.title} - ${env.BRAND}`, description: g.description, canonical, siteUrl: s, brand: env.BRAND, gaId: env.GA_ID, active: 'guides', ogType: 'article', jsonLd: lds, body }));
+  return html(c, layout({ title: `${g.title} - ${env.BRAND}`, description: descOverride || g.description, canonical, siteUrl: s, brand: env.BRAND, gaId: env.GA_ID, active: 'guides', ogType: 'article', jsonLd: lds, body }));
 });
 
 /* ----------------------------- Static pages ----------------------------- */
@@ -303,6 +310,23 @@ app.all('/api/admin/audit', async (c) => {
     }
     const audit = await auditLatest(env, { day: c.req.query('day') || undefined });
     return c.json({ ok: true, audit });
+  } catch (e: any) {
+    return c.json({ ok: false, error: String(e?.message || e) }, 500);
+  }
+});
+
+app.all('/api/admin/seo', async (c) => {
+  const env = c.env;
+  const token = c.req.query('token') || c.req.header('x-admin-token') || '';
+  if (!env.ADMIN_TOKEN || token !== env.ADMIN_TOKEN) return c.json({ ok: false, error: 'unauthorized' }, 401);
+  try {
+    if (c.req.query('history') === '1') {
+      const res = await env.DB.prepare('SELECT day, checked_at, status, error, ga, gsc, actions FROM seo_daily ORDER BY day DESC LIMIT 30').all<any>();
+      const history = (res.results || []).map((r: any) => ({ day: r.day, checked_at: r.checked_at, status: r.status, error: r.error, ga: JSON.parse(r.ga || '{}'), gsc: JSON.parse(r.gsc || '{}'), actions: JSON.parse(r.actions || '[]') }));
+      return c.json({ ok: true, history });
+    }
+    const seo = await runSeoReview(env, { day: c.req.query('day') || undefined });
+    return c.json({ ok: true, seo });
   } catch (e: any) {
     return c.json({ ok: false, error: String(e?.message || e) }, 500);
   }
