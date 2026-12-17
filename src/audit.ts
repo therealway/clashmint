@@ -85,7 +85,10 @@ export async function auditLatest(env: Env, opts: { day?: string } = {}): Promis
   metrics.file_bytes = yaml ? yaml.length : 0;
 
   const prev = await getSnapshot(env, shiftDay(dataDay, -1));
-  if (prev && prev.proxy_count > 0) {
+  const sameSource = !!prev && JSON.stringify(prev.sources || []) === JSON.stringify(snap.sources || []);
+  if (prev && !sameSource) {
+    add('anomaly', 'ok', '环比波动', '数据源已切换，跳过环比波动判断');
+  } else if (prev && prev.proxy_count > 0) {
     const ratio = snap.proxy_count / prev.proxy_count;
     metrics.prev_proxy_count = prev.proxy_count;
     const level: AuditLevel = ratio < 0.4 || ratio > 2.5 ? 'warn' : 'ok';

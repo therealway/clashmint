@@ -28,11 +28,12 @@ npx wrangler secret put ADMIN_TOKEN
 npm run deploy
 ```
 
-手动回填：`GET /api/admin/collect?token=<ADMIN_TOKEN>&backfill=30`
+手动采集当天：`GET /api/admin/collect?token=<ADMIN_TOKEN>`（上游为“当前最新”订阅，不支持历史回填）
 
 ## 数据源
 
-`https://static.v2rayshare.net/{YYYY}/{MM}/{YYYYMMDD}.yaml`（同业主老站公开订阅文件），在 `src/collect.ts` 的 `sourceUrls()` 可调整。
+- 当前数据源：`anaer/Sub` 每日更新的 Clash / Mihomo 订阅配置 — `https://raw.githubusercontent.com/anaer/Sub/main/clash.yaml`（在 `src/collect.ts` 的 `sourceUrls()` 可调整）。
+- 上游只提供“当前最新”的订阅文件，并非按日期归档，因此每天只采集当天并写入当日快照；历史归档保留当时采集的数据。
 
 ## 定时任务
 

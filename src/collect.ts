@@ -108,11 +108,11 @@ export function parseClashYaml(yaml: string): ClashParsed {
   return { proxyCount, types: sortRecord(types), regions: sortRecord(regions), groups: groups.slice(0, 30) };
 }
 
-export function sourceUrls(day: string): { yaml: string; txt: string } {
-  const y = day.slice(0, 4), m = day.slice(5, 7), compact = day.replace(/-/g, '');
+/** 新数据源：anaer/Sub 每日更新的 Clash / Mihomo 订阅配置（仅 YAML）。 */
+export function sourceUrls(_day?: string): { yaml: string; txt: string } {
   return {
-    yaml: `https://static.v2rayshare.net/${y}/${m}/${compact}.yaml`,
-    txt: `https://static.v2rayshare.net/${y}/${m}/${compact}.txt`,
+    yaml: 'https://raw.githubusercontent.com/anaer/Sub/main/clash.yaml',
+    txt: '',
   };
 }
 
@@ -121,7 +121,7 @@ async function fetchText(url: string): Promise<string | null> {
     const res = await fetch(url, {
       headers: { 'User-Agent': UA, Accept: '*/*' },
       signal: AbortSignal.timeout(15000),
-      cf: { cacheTtl: 300, cacheEverything: true },
+      cf: { cacheTtl: 60, cacheEverything: true },
     });
     if (!res.ok) return null;
     const text = await res.text();
@@ -134,8 +134,9 @@ async function fetchText(url: string): Promise<string | null> {
 async function storeDay(env: Env, day: string): Promise<{ day: string; ok: boolean; nodes?: number }> {
   const urls = sourceUrls(day);
   const yaml = await fetchText(urls.yaml);
-  if (!yaml) return { day, ok: false };
+  if (!yaml || !yaml.includes('proxies:')) return { day, ok: false };
   const parsed = parseClashYaml(yaml);
+  if (!parsed.proxyCount) return { day, ok: false };
   const nowIso = new Date().toISOString();
   await env.DB.prepare(
     `INSERT INTO snapshots (day, fetched_at, proxy_count, type_count, region_count, group_count, types, regions, groups, sources)
@@ -153,20 +154,12 @@ async function storeDay(env: Env, day: string): Promise<{ day: string; ok: boole
   return { day, ok: true, nodes: parsed.proxyCount };
 }
 
-export async function collectDays(env: Env, opts: { backfill?: number; days?: string[] } = {}) {
+export async function collectDays(env: Env, _opts: { backfill?: number; days?: string[] } = {}) {
   const today = shanghaiDay();
   const results: { day: string; ok: boolean; nodes?: number }[] = [];
-  if (opts.days && opts.days.length) {
-    for (const d of opts.days) results.push(await storeDay(env, d));
-  } else if (opts.backfill && opts.backfill > 0) {
-    for (let i = 0; i < opts.backfill; i++) {
-      const r = await storeDay(env, shiftDay(today, -i));
-      results.push(r);
-      if (!r.ok && i >= 3) break;
-    }
-  } else {
-    for (const delta of [0, -1, -2]) results.push(await storeDay(env, shiftDay(today, delta)));
-  }
+  // 新数据源只提供“当前最新”的订阅（并非按日期归档的文件），因此只采集今天，
+  // 避免把当天内容写成历史日期的数据。
+  results.push(await storeDay(env, today));
   return { today, results };
 }
 
